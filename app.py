@@ -1,13 +1,24 @@
 import streamlit as st
 import pandas as pd
-import matplotlib.pyplot as plt
+import time
 
-# 1. Title and Description
-st.title("🇮🇳 Siachen-Guard: Soldier Monitoring System")
-st.write("Real-time monitoring of soldier vitals in high-altitude warfare.")
+# --- PAGE CONFIGURATION ---
+st.set_page_config(page_title="Siachen-Guard Command", page_icon="🛡️", layout="wide")
 
-# 2. Load Data
-# We use a special command so the website doesn't crash reloading data constantly
+# --- SIDEBAR (The Control Panel) ---
+st.sidebar.title("🛡️ Command Center")
+st.sidebar.header("Filter Options")
+soldier_id = st.sidebar.selectbox("Select Soldier Unit", ["Soldier-001 (Alpha)", "Soldier-002 (Bravo)", "Soldier-003 (Charlie)"])
+view_mode = st.sidebar.radio("View Mode", ["Live Vitals", "Historical Data", "Map View"])
+
+st.sidebar.markdown("---")
+st.sidebar.write("Status: 🟢 **ONLINE**")
+st.sidebar.write(f"Monitoring: **{soldier_id}**")
+
+# --- MAIN APP ---
+st.title(f"🇮🇳 Siachen-Guard: {soldier_id}")
+
+# Load Data
 @st.cache_data
 def load_data():
     return pd.read_csv('soldier_data.csv')
@@ -15,29 +26,49 @@ def load_data():
 try:
     data = load_data()
     
-    # Show the raw data if the user checks a box
-    if st.checkbox('Show Raw Data'):
-        st.write(data)
+    # Get the LAST reading (The most recent one)
+    latest_reading = data.iloc[-1]
+    last_hr = latest_reading['Heart_Rate']
+    last_temp = latest_reading['Body_Temp']
+    last_time = latest_reading['Time']
 
-    # 3. Create the Dashboard
-    st.subheader("Live Vitals Dashboard")
-
-    # Chart 1: Heart Rate
-    st.line_chart(data.set_index('Time')['Heart_Rate'])
+    # --- TOP METRICS ROW (Big Numbers) ---
+    col1, col2, col3, col4 = st.columns(4)
     
-    # Chart 2: Body Temp
-    st.line_chart(data.set_index('Time')['Body_Temp'])
+    with col1:
+        st.metric(label="❤️ Heart Rate", value=f"{last_hr} bpm", delta="-2 bpm")
+    with col2:
+        st.metric(label="🌡️ Body Temp", value=f"{last_temp} °C", delta="0.1 °C")
+    with col3:
+        # Logic for status
+        if last_temp < 35 or last_hr < 50:
+            st.error("CRITICAL")
+        else:
+            st.success("NORMAL")
+    with col4:
+        st.metric(label="Last Update", value=str(last_time))
 
-    # 4. Critical Alerts Section
-    st.subheader("⚠️ Critical Alert Log")
+    # --- EMERGENCY ACTION BUTTON ---
+    st.divider()
+    if last_temp < 35 or last_hr < 50:
+        st.write("### ⚠️ EMERGENCY PROTOCOL ADVISED")
+        if st.button("🚨 DISPATCH RESCUE TEAM (SOS)"):
+            with st.spinner("Contacting Base Command..."):
+                time.sleep(2)  # Fake loading time for drama
+            st.success(f"Helicopter dispatched to {soldier_id} location!")
+            st.balloons() # Gives a cool visual effect
+
+    # --- GRAPHS (The Charts) ---
+    st.divider()
+    st.subheader("Vital Signs History")
     
-    for index, row in data.iterrows():
-        if row['Body_Temp'] < 35:
-            st.error(f"Time {row['Time']}: HYPOTHERMIA DETECTED (Temp: {row['Body_Temp']}°C)")
-        elif row['Heart_Rate'] < 50:
-            st.warning(f"Time {row['Time']}: Low Heart Rate ({row['Heart_Rate']} bpm)")
-        elif row['Heart_Rate'] > 140:
-            st.warning(f"Time {row['Time']}: High Heart Rate ({row['Heart_Rate']} bpm)")
+    tab1, tab2 = st.tabs(["Heart Rate Graph", "Temperature Graph"])
+    
+    with tab1:
+        st.line_chart(data.set_index('Time')['Heart_Rate'], color="#FF0000") # Red Line
+    
+    with tab2:
+        st.line_chart(data.set_index('Time')['Body_Temp'], color="#0000FF") # Blue Line
 
-except FileNotFoundError:
-    st.error("Error: 'soldier_data.csv' not found. Please upload it to the repository.")
+except Exception as e:
+    st.error(f"Error loading data: {e}")
